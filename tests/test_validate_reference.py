@@ -6,9 +6,39 @@ from _loader import load_script
 
 validate_reference = load_script("validate_reference")
 
+CONCEPT = "**Concept** — supported definition. [00:01–00:10]"
+ESSENCE = "- [model] Distinguish two concepts. [00:01–00:10]"
+APPLICATION = "- [derived] Use to tell the concepts apart. [00:01–00:10]"
 
-def valid_lesson() -> str:
-    return """# Aula de teste
+VALID_LESSON = f"""# Test lesson
+
+## Provenance and status
+
+- **Duration:** 01:00
+- **Transcript status:** reviewed
+- **Distillation status:** validated
+- **Title source:** portal
+- **Type:** conceptual
+- **Coverage:** complete
+
+## Operational essence
+
+{ESSENCE}
+
+## Supported content
+
+{CONCEPT}
+
+## Editorial application
+
+{APPLICATION}
+
+## Gaps and review
+
+No material gaps.
+"""
+
+LEGACY_LESSON = """# Aula de teste
 
 ## Proveniência e estado
 
@@ -37,167 +67,185 @@ Nenhuma lacuna material.
 """
 
 
+def number_table(row: str) -> str:
+    return f"""### Numbers and limits
+
+| Role | Item | Stated value | Unit/context | Evidence |
+|---|---|---:|---|---|
+{row}"""
+
+
 class ValidateReferenceTest(unittest.TestCase):
+    def assert_error(self, result: dict[str, list[str]], fragment: str) -> None:
+        self.assertTrue(
+            any(fragment in error for error in result["errors"]), result["errors"]
+        )
+
+    def assert_numbers(self, text: str, expected: set[str]) -> None:
+        self.assertEqual(validate_reference.normalized_numbers(text), expected)
+
     def test_valid_reference_passes_structural_validation(self) -> None:
-        result = validate_reference.validate(valid_lesson())
+        result = validate_reference.validate(VALID_LESSON)
         self.assertEqual(result, {"errors": [], "warnings": []})
 
+    def test_legacy_portuguese_reference_remains_valid(self) -> None:
+        result = validate_reference.validate(LEGACY_LESSON)
+        self.assertEqual(result, {"errors": [], "warnings": []})
+
+    def test_legacy_reference_keeps_its_own_rules(self) -> None:
+        lesson = LEGACY_LESSON.replace("[derivado]", "[derived]")
+        self.assert_error(
+            validate_reference.validate(lesson),
+            "application bullet is missing [derivado]",
+        )
+
     def test_detects_missing_heading_and_too_many_essence_bullets(self) -> None:
-        lesson = valid_lesson().replace("## Lacunas e revisão", "## Revisão")
+        lesson = VALID_LESSON.replace("## Gaps and review", "## Review")
         lesson = lesson.replace(
-            "- [modelo] Distinguir dois conceitos. [00:01–00:10]",
-            "\n".join(
-                f"- [ação] Executar ação {index}. [00:01]" for index in range(4)
-            ),
+            ESSENCE,
+            "\n".join(f"- [action] Run action {i}. [00:01]" for i in range(4)),
         )
         result = validate_reference.validate(lesson)
-        self.assertTrue(any("missing heading" in error for error in result["errors"]))
-        self.assertTrue(
-            any("essence has 4 bullets" in error for error in result["errors"])
-        )
+        self.assert_error(result, "missing heading")
+        self.assert_error(result, "essence has 4 bullets")
 
     def test_requires_evidence_and_labels_for_synthesis(self) -> None:
-        lesson = valid_lesson().replace(
-            "- [modelo] Distinguir dois conceitos. [00:01–00:10]",
-            "- Distinguir dois conceitos.",
-        ).replace(
-            "- [derivado] Usar para distinguir os conceitos. [00:01–00:10]",
-            "- Usar para distinguir os conceitos.",
-        )
+        lesson = VALID_LESSON.replace(ESSENCE, "- Distinguish two concepts.")
+        lesson = lesson.replace(APPLICATION, "- Use to tell the concepts apart.")
         result = validate_reference.validate(lesson)
-        self.assertTrue(
-            any(
-                "essence bullet is missing a type label" in error
-                for error in result["errors"]
-            )
-        )
-        self.assertTrue(
-            any(
-                "application bullet is missing [derivado]" in error
-                for error in result["errors"]
-            )
-        )
-        self.assertTrue(
-            any("missing temporal evidence" in error for error in result["errors"])
-        )
+        self.assert_error(result, "essence bullet is missing a type label")
+        self.assert_error(result, "application bullet is missing [derived]")
+        self.assert_error(result, "missing temporal evidence")
 
     def test_detects_material_content_without_evidence(self) -> None:
-        lesson = valid_lesson().replace(
-            "**Conceito** — definição sustentada. [00:01–00:10]",
-            "**Conceito** — definição sem evidência.",
-        )
-        result = validate_reference.validate(lesson)
-        self.assertTrue(
-            any(
-                "material content is missing temporal evidence" in error
-                for error in result["errors"]
-            )
+        lesson = VALID_LESSON.replace(CONCEPT, "**Concept** — no evidence.")
+        self.assert_error(
+            validate_reference.validate(lesson),
+            "material content is missing temporal evidence",
         )
 
     def test_detects_artificial_causality(self) -> None:
-        lesson = valid_lesson() + "\nSE algo ENTÃO faça algo PORQUE não informado.\n"
-        result = validate_reference.validate(lesson)
-        self.assertTrue(
-            any("artificial causality" in error for error in result["errors"])
-        )
+        for sentence in (
+            "IF something THEN act BECAUSE not stated.",
+            "SE algo ENTÃO faça algo PORQUE não informado.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assert_error(
+                    validate_reference.validate(f"{VALID_LESSON}\n{sentence}\n"),
+                    "artificial causality",
+                )
 
     def test_detects_timestamp_after_duration(self) -> None:
-        lesson = valid_lesson().replace("[00:01–00:10]", "[00:01–01:01]", 1)
-        result = validate_reference.validate(lesson)
-        self.assertTrue(
-            any("exceeds declared duration" in error for error in result["errors"])
+        lesson = VALID_LESSON.replace("[00:01–00:10]", "[00:01–01:01]", 1)
+        self.assert_error(
+            validate_reference.validate(lesson), "exceeds declared duration"
+        )
+
+    def test_accepts_timestamps_after_the_first_hour(self) -> None:
+        lesson = VALID_LESSON.replace("01:00", "01:30:00").replace(
+            "[00:01–00:10]", "[59:50–01:05:32]"
+        )
+        transcript = "## Transcript\n\n[01:05:32] The limit was not discussed."
+        result = validate_reference.validate(lesson, transcript, strict_numbers=True)
+        self.assertEqual(result, {"errors": [], "warnings": []})
+
+        self.assert_error(
+            validate_reference.validate(lesson.replace("01:05:32", "01:30:01")),
+            "timestamp 5401s exceeds declared duration 5400s",
         )
 
     def test_detects_removed_uncertainty_marker(self) -> None:
-        transcript = "[00:01] A ferramenta [?Nome] custou R$ 20."
-        result = validate_reference.validate(valid_lesson(), transcript)
-        self.assertTrue(
-            any("uncertainty markers missing" in error for error in result["errors"])
-        )
+        for marker in ("[?Name]", "[inaudible]", "[inaudível]"):
+            with self.subTest(marker=marker):
+                self.assert_error(
+                    validate_reference.validate(
+                        VALID_LESSON, f"[00:01] The tool {marker} is blue."
+                    ),
+                    "uncertainty markers missing",
+                )
+
+    def test_uncertainty_markers_match_across_formats(self) -> None:
+        lesson = VALID_LESSON.replace(CONCEPT, f"{CONCEPT} [missing steps]")
+        result = validate_reference.validate(lesson, "[00:01] Mix. [lacuna de passos]")
+        self.assertEqual(result["errors"], [])
 
     def test_strict_numbers_promotes_warning_to_error(self) -> None:
-        transcript = "[00:01] O valor é 37%."
-        result = validate_reference.validate(
-            valid_lesson(), transcript, strict_numbers=True
-        )
-        self.assertTrue(
-            any("numbers possibly missing" in error for error in result["errors"])
-        )
-
-    def test_normalizes_spoken_multipliers(self) -> None:
-        lesson = valid_lesson().replace(
-            "**Conceito** — definição sustentada. [00:01–00:10]",
-            "**Comparação** — o item custa 40x mais. [00:01–00:10]",
-        )
-        transcript = "[00:01] O item custa 40 vezes mais."
-        result = validate_reference.validate(lesson, transcript, strict_numbers=True)
-        self.assertFalse(
-            any("numbers possibly missing" in error for error in result["errors"])
+        transcript = "[00:01] The value is 37%."
+        lenient = validate_reference.validate(VALID_LESSON, transcript)
+        self.assertEqual(lenient["errors"], [])
+        self.assertEqual(len(lenient["warnings"]), 1)
+        self.assert_error(
+            validate_reference.validate(VALID_LESSON, transcript, strict_numbers=True),
+            "numbers possibly missing",
         )
 
-    def test_normalizes_spoken_number_scales(self) -> None:
-        transcript = "[00:01] Presente em mais de 40 mil restaurantes."
-        self.assertEqual(validate_reference.normalized_numbers(transcript), {"40000"})
+    def test_normalizes_spoken_numbers(self) -> None:
+        cases = {
+            "It takes 12 times longer.": {"12x"},
+            "Leva 12 vezes mais.": {"12x"},
+            "It is 15 percent sugar.": {"15%"},
+            "Tem 15 por cento de sal.": {"15%"},
+            "About 25 thousand seeds.": {"25000"},
+            "Cerca de 25 mil sementes.": {"25000"},
+            "Roughly 25,000 seeds.": {"25000"},
+            "Cerca de 25.000 sementes.": {"25000"},
+            "Weighs 1,234.50 grams.": {"1234.5"},
+            "Pesa 1.234,50 gramas.": {"1234.5"},
+            "It costs $2.5 million.": {"2500000"},
+            "Custa R$ 2,5 milhões.": {"2500000"},
+            "It costs $2.5M or 300k.": {"2500000", "300000"},
+            "A 1.250 million estimate.": {"1250000"},
+            "Uma estimativa de 1.250 milhões.": {"1250000000"},
+            "Use 0.125 litres.": {"0.125"},
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assert_numbers(f"[00:01] {text}", expected)
 
-        lesson = valid_lesson().replace(
-            "**Conceito** — definição sustentada. [00:01–00:10]",
-            "**Escala** — presente em mais de 40.000 restaurantes. [00:01–00:10]",
+    def test_does_not_confuse_decimals_with_integers(self) -> None:
+        lesson = VALID_LESSON.replace(CONCEPT, "**Dose** — use 15 g. [00:01]")
+        self.assert_error(
+            validate_reference.validate(
+                lesson, "[00:01] Use 1.5 g.", strict_numbers=True
+            ),
+            "numbers possibly missing from lesson: 1.5",
         )
-        result = validate_reference.validate(lesson, transcript, strict_numbers=True)
-        self.assertFalse(
-            any("numbers possibly missing" in error for error in result["errors"])
-        )
 
-    def test_normalizes_spoken_scales_split_across_markdown_table_cells(self) -> None:
-        text = "| exemplo | valuation | 1,4 | bilhão de dólares | [00:01] |"
-        self.assertIn("1400000000", validate_reference.normalized_numbers(text))
-
-        text = "| exemplo | faturamento | 100+ | milhões por ano | [00:01] |"
-        self.assertIn("100000000", validate_reference.normalized_numbers(text))
+    def test_normalizes_scales_split_across_markdown_table_cells(self) -> None:
+        self.assert_numbers("| example | seeds | 2.5 | million | [00:01] |", {"2500000"})
+        self.assert_numbers("| exemplo | sementes | 2,5 | milhões | [00:01] |", {"2500000"})
+        self.assert_numbers("| example | seeds | 30+ | million | [00:01] |", {"30000000"})
 
     def test_number_comparison_ignores_asr_metadata_and_alphanumeric_terms(self) -> None:
-        transcript = """# Transcrição segmentada automática
-
-## Proveniência
-
-- Arquivo: `S01-L007.m4a`
-- Modelo: `whisper-large-v3-turbo`
-- Segmentos rejeitados: 29
-
-## Transcrição
-
-[00:01] O modelo B2B cresceu 40%."""
-        self.assertEqual(validate_reference.normalized_numbers(transcript), {"40%"})
+        for title, heading in (
+            ("Automatic segmented transcript", "## Transcript"),
+            ("Transcrição segmentada automática", "## Transcrição"),
+        ):
+            with self.subTest(heading=heading):
+                self.assert_numbers(
+                    f"# {title}\n\n- File: `S01-L001.m4a`\n- Rejected: 3\n\n"
+                    f"{heading}\n\n[00:01] The H2O level rose 15%.",
+                    {"15%"},
+                )
 
     def test_rejects_number_words_in_value_column(self) -> None:
-        lesson = valid_lesson().replace(
-            "**Conceito** — definição sustentada. [00:01–00:10]",
-            """### Números e limites
-
-| Papel | Item | Valor dito | Unidade/contexto | Evidência |
-|---|---|---:|---|---|
-| exemplo/evidência | comparação | quatro vezes | mais oportunidades | [00:01–00:10] |""",
-        )
-        result = validate_reference.validate(lesson)
-        self.assertTrue(
-            any("number table value must use digits" in error for error in result["errors"])
-        )
+        for value in ("twelve times", "doze vezes"):
+            with self.subTest(value=value):
+                row = f"| example | comparison | {value} | longer | [00:01] |"
+                self.assert_error(
+                    validate_reference.validate(
+                        VALID_LESSON.replace(CONCEPT, number_table(row))
+                    ),
+                    "number table value must use digits",
+                )
 
     def test_rejects_spoken_timestamp_as_technical_metadata_evidence(self) -> None:
-        lesson = valid_lesson().replace(
-            "**Conceito** — definição sustentada. [00:01–00:10]",
-            """### Números e limites
-
-| Papel | Item | Valor dito | Unidade/contexto | Evidência |
-|---|---|---:|---|---|
-| estrutura | segmentos ASR rejeitados | 55 | metadado técnico | [00:01–00:10] |""",
-        )
-        result = validate_reference.validate(lesson)
-        self.assertTrue(
-            any(
-                "technical metadata must not cite spoken timestamp" in error
-                for error in result["errors"]
-            )
+        row = "| structure | rejected ASR segments | 3 | metadata | [00:01] |"
+        self.assert_error(
+            validate_reference.validate(
+                VALID_LESSON.replace(CONCEPT, number_table(row))
+            ),
+            "technical metadata must not cite spoken timestamp",
         )
 
 

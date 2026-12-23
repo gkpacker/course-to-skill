@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -21,6 +22,14 @@ class SkillMetadataTest(unittest.TestCase):
             ROOT / "skills" / "course-to-skill" / "agents" / "openai.yaml"
         ).read_text(encoding="utf-8")
         self.assertIn("$course-to-skill", text)
+
+    def test_documentation_and_templates_are_in_english(self) -> None:
+        # Accented letters are a cheap signal for untranslated text.
+        skill = ROOT / "skills" / "course-to-skill"
+        for path in [ROOT / "README.md", *skill.rglob("*.md"), *skill.rglob("*.tmpl")]:
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertEqual(re.findall(r"\w*[À-ÿ]\w*", text), [])
 
 
 if __name__ == "__main__":

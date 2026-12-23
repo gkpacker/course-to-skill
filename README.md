@@ -1,10 +1,40 @@
 # Course to Skill
 
-Turn authorized course material into an auditable corpus and a reusable Codex knowledge skill.
+Turn authorized course material into an auditable corpus and a reusable knowledge skill for AI agents.
 
-`course-to-skill` provides the generic pipeline, templates, and quality gates for processing a course without mixing raw evidence with the smaller skill that Codex eventually consumes. It is course- and provider-agnostic: private course content and platform-specific authentication stay in the repository created for that course.
+`course-to-skill` provides the generic pipeline, templates, and quality gates for processing a course without mixing raw evidence with the smaller skill that your agent eventually consumes. It is course- and provider-agnostic: private course content and platform-specific authentication stay in the repository created for that course.
 
-> **Status:** private incubation. This repository contains no course corpus, provider credentials, signed media URLs, or vendor-specific authentication adapter. Nothing here automatically creates a remote repository, installs a skill, or publishes course content.
+It works with Claude Code, Codex, Gemini CLI, and any other agent that supports the [Agent Skills](https://agentskills.io) format or can read files and run shell commands.
+
+> **Status:** early release; formats may still change. This repository contains no course corpus, provider credentials, or vendor-specific authentication adapter. Nothing here automatically creates a remote repository, installs a skill, or publishes course content.
+
+## Install
+
+With the [`skills`](https://github.com/vercel-labs/skills) installer, which asks which agents to install for:
+
+```bash
+npx skills add gkpacker/course-to-skill
+```
+
+Or clone the repository and copy the `skills/course-to-skill` directory to the place where your agent looks for skills:
+
+| Agent | Personal directory | Invoke |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | `/course-to-skill` or plain language |
+| Codex | `~/.agents/skills/` | `$course-to-skill` or plain language |
+| Gemini CLI | `~/.gemini/skills/` or `~/.agents/skills/` | plain language |
+
+For example, for Claude Code:
+
+```bash
+git clone https://github.com/gkpacker/course-to-skill
+mkdir -p ~/.claude/skills
+cp -R course-to-skill/skills/course-to-skill ~/.claude/skills/
+```
+
+For an agent without skill support, clone the repository and tell the agent to read `skills/course-to-skill/SKILL.md` and follow it.
+
+Installing this operator skill does not install a generated course skill. To use a skill you generated, copy its directory from `skills/` in the course repository in the same way.
 
 ## Why this exists
 
@@ -17,7 +47,7 @@ authorized media
 raw ASR + timestamps ──► reviewed transcript ──► evidence-backed reference
         │                                                │
         └──────────── auditable corpus                   ▼
-                                             validated Codex skill
+                                             validated agent skill
 ```
 
 The generated project separates:
@@ -25,37 +55,33 @@ The generated project separates:
 - local media and transient state, which are always ignored by Git;
 - raw and reviewed transcripts, retained as auditable evidence in private projects;
 - distilled lesson references, accepted only after structural and evidence checks;
-- a concise `SKILL.md` and index that route Codex to only the relevant references.
+- a concise `SKILL.md` and index that route the agent to only the relevant references.
 
 ## What is included
 
-- A Codex skill for operating the pipeline: [`skills/course-to-skill`](skills/course-to-skill/).
+- An agent skill for operating the pipeline: [`skills/course-to-skill`](skills/course-to-skill/).
 - A private/public-aware course repository initializer.
-- Deterministic local audio normalization and Whisper transcription scripts.
+- Deterministic local audio normalization and Whisper transcription scripts for Apple Silicon and other platforms.
 - A capability-tier routing policy that keeps media, ASR, and deterministic validation local while reserving model use for the work that benefits from it.
 - An evidence-first lesson template with timestamps, uncertainty markers, numeric checks, and clearly labeled derived applications.
 - Validators and tests for generated references and repository policy.
 - A provider adapter contract that keeps authentication outside the generic pipeline.
 
-## Use it by asking Codex
+## Use it by asking your agent
 
-The recommended interface is a conversation with Codex. You do not need to run the pipeline commands by hand unless you want to inspect or customize them.
-
-First, ask Codex to install the operator skill:
-
-> Install the `course-to-skill` skill from `gkpacker/course-to-skill`, path `skills/course-to-skill`.
+The recommended interface is a conversation with your agent. You do not need to run the pipeline commands by hand unless you want to inspect or customize them.
 
 Start a private course project with a prompt like:
 
-> Use `$course-to-skill` to turn a course I am authorized to access into an auditable knowledge skill. The course is at `COURSE_URL`. Create a separate private repository, inventory the course before processing lessons, keep all media local and untracked, and do not publish or install the generated skill yet.
+> Use the `course-to-skill` skill to turn a course I am authorized to access into an auditable knowledge skill. The course is at `COURSE_URL`. Create a separate private repository, inventory the course before processing lessons, keep all media local and untracked, and do not publish or install the generated skill yet.
 
 If the course requires an authenticated browser session, log in yourself and then tell the agent:
 
-> I am logged in. Continue with `$course-to-skill`. Process the first representative lesson, show me the reviewed reference and validation result, and use it to calibrate the model routing before scaling to the rest of the course.
+> I am logged in. Continue with the `course-to-skill` skill. Process the first representative lesson, show me the reviewed reference and validation result, and use it to calibrate the model routing before scaling to the rest of the course.
 
-For an existing project, point Codex at the repository instead of starting over:
+For an existing project, point your agent at the repository instead of starting over:
 
-> Use `$course-to-skill` in `PATH_TO_COURSE_REPOSITORY`. Read its manifest and current status, validate the existing artifacts, then continue from the next incomplete lesson. Preserve raw ASR and do not redo validated lessons.
+> Use the `course-to-skill` skill in `PATH_TO_COURSE_REPOSITORY`. Read its manifest and current status, validate the existing artifacts, then continue from the next incomplete lesson. Preserve raw ASR and do not redo validated lessons.
 
 Other useful requests:
 
@@ -75,14 +101,14 @@ When following these prompts, the agent should:
 7. Keep media, credentials, cookies, signed URLs, and transient browser state out of Git and process arguments.
 8. Report completed lessons, validation results, open uncertainty markers, and any login or access blocker.
 
-The first representative lesson is intentionally a calibration run. After it passes both structural and semantic review, Codex can process additional lessons in batches without weakening the evidence trail.
+The first representative lesson is intentionally a calibration run. After it passes both structural and semantic review, the agent can process additional lessons in batches without weakening the evidence trail.
 
 ## Requirements
 
 - Python 3.11 or newer.
 - [`ffmpeg`](https://ffmpeg.org/) and `ffprobe` for media processing.
 - [`uv`](https://docs.astral.sh/uv/) to run optional Python dependencies without modifying the project environment.
-- `mlx-whisper` for the current local transcription command (best suited to Apple Silicon). A different transcription backend can be introduced behind the same raw-output contract.
+- A local Whisper backend, installed on demand by `uv`: [`mlx-whisper`](https://pypi.org/project/mlx-whisper/) on Apple Silicon, or [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) on Linux, Windows, and other machines. The first run downloads the model.
 - GitHub CLI (`gh`) only if you later decide to create a remote repository.
 
 ## Quick start
@@ -139,7 +165,7 @@ Remote URLs are rejected. The result is mono, 16 kHz audio suitable for speech r
 ### 3. Transcribe with timestamps
 
 ```bash
-uv run --python 3.13 --with mlx-whisper \
+uv run --no-project --python 3.13 --with mlx-whisper \
   python skills/course-to-skill/scripts/transcribe_media.py \
   --audio state/audio/S01-L001.m4a \
   --language auto \
@@ -147,7 +173,9 @@ uv run --python 3.13 --with mlx-whisper \
   --markdown-output corpus/transcripts/S01-L001.md
 ```
 
-Keep the raw JSON unchanged. Review the Markdown against the audio and preserve uncertainty with the pipeline markers `[inaudível]`, `[?termo]`, `[ambíguo]`, `[referência visual perdida]`, and `[lacuna de passos]`.
+On Linux, Windows, or an Intel Mac, use `--with faster-whisper` instead. The script picks the installed backend; `--backend` and `--model` override the choice.
+
+Keep the raw JSON unchanged. Review the Markdown against the audio and preserve uncertainty with the pipeline markers `[inaudible]`, `[?term]`, `[ambiguous]`, `[lost visual reference]`, and `[missing steps]`.
 
 ### 4. Distill the reviewed transcript
 
@@ -161,6 +189,8 @@ python3 skills/course-to-skill/scripts/validate_reference.py \
   --transcript corpus/transcripts/S01-L001-reviewed.md \
   --strict-numbers
 ```
+
+The course content can be in any language. Number checks understand English and Portuguese scale words; see the [quality gates](skills/course-to-skill/references/quality-gates.md) for the limits in other languages.
 
 Only validated references should be added to the skill index. The detailed workflow and review thresholds are documented in [pipeline.md](skills/course-to-skill/references/pipeline.md) and [quality-gates.md](skills/course-to-skill/references/quality-gates.md).
 
@@ -196,34 +226,17 @@ python3 skills/course-to-skill/scripts/init_course_repo.py \
 
 Before creating a public remote, confirm redistribution rights, replace private fixtures, scan for secrets, and choose a code license. Follow the complete [repository visibility checklist](skills/course-to-skill/references/repository-visibility.md).
 
-## Manual Codex installation
-
-If you prefer the terminal, install only the operator skill directory:
-
-```bash
-python3 ~/.codex/skills/.system/skill-installer/scripts/install-skill-from-github.py \
-  --repo gkpacker/course-to-skill \
-  --path skills/course-to-skill
-```
-
-The skill is available from the next Codex turn after installation. The repository can also be developed and tested without installing the skill.
-
-Installing this operator skill does not install a generated course skill. Creating a course repository also does not publish its contents or create a GitHub remote; those remain separate, explicit actions.
-
 ## Validation
 
 Run the repository checks:
 
 ```bash
 python3 -m unittest discover -s tests -v
-uv run --with pyyaml \
-  python ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py \
-  skills/course-to-skill
 python3 -m compileall -q skills tests
 git diff --check
 ```
 
-The test suite covers private/public scaffold policy, safe local media handling, skill metadata, transcript structure, timestamps, numeric fidelity, uncertainty markers, and evidence requirements.
+The test suite covers private/public scaffold policy, safe local media handling, skill metadata, transcript structure, timestamps, numeric fidelity, uncertainty markers, and evidence requirements. CI runs it on Linux, macOS, and Windows.
 
 ## Security and copyright boundary
 
@@ -244,4 +257,6 @@ The test suite covers private/public scaffold policy, safe local media handling,
 - [Provider adapter contract](skills/course-to-skill/references/provider-adapters.md)
 - [Private/public repository policy](skills/course-to-skill/references/repository-visibility.md)
 
-No license has been selected during private incubation. Choose and add one before making this repository public.
+## License
+
+[MIT](LICENSE). The license covers this repository only, not the course material you process with it or the skills you generate from that material.

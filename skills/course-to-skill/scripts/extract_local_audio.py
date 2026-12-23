@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 
 def require_local_path(value: str) -> Path:
     parsed = urlsplit(value)
-    if parsed.scheme or parsed.netloc:
+    is_windows_drive = len(parsed.scheme) == 1
+    if (parsed.scheme and not is_windows_drive) or parsed.netloc:
         raise ValueError("input must be a local file resolved by an authorized adapter")
     return Path(value)
 

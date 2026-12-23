@@ -1,107 +1,121 @@
-# Template de destilação v2
+# Distillation template v2
 
-Separar duas camadas no mesmo documento:
+Separate two layers in the same document:
 
-1. **Conteúdo sustentado:** afirmações recuperáveis do áudio, sempre rastreáveis por timestamp.
-2. **Aplicação editorial:** inferências úteis para roteamento da skill, sempre marcadas como `[derivado]`.
+1. **Supported content:** statements recoverable from the audio, always traceable by timestamp.
+2. **Editorial application:** inferences that help route the skill, always marked `[derived]`.
 
-Não preencher uma grade fixa só para manter simetria. O núcleo abaixo é obrigatório; os blocos de conteúdo são condicionais ao tipo da aula.
+Do not fill a fixed grid just for symmetry. The core below is required; content blocks depend on the lesson type.
 
-## Núcleo obrigatório
+Headings, field names, labels, and markers are fixed and stay in English, because the validator matches them. The content itself may be in the course language.
 
-### `## Proveniência e estado`
+## Required core
 
-Registrar:
+### `## Provenance and status`
 
-- curso, fase, ordem e `lesson_id`;
-- título e origem: `portal`, `declarado no áudio` ou `[inferido]`;
-- artefato de transcrição, duração e escopo da fonte;
-- estado da transcrição e da destilação;
-- tipo: `conceitual`, `procedural`, `estudo de caso` ou `misto`;
-- cobertura: `completa` ou `parcial`;
-- marcadores de incerteza ainda abertos.
-
-Nunca incluir credenciais, query strings do player ou URLs assinadas.
-
-Metadados curriculares do portal podem preencher curso, fase, ordem, `lesson_id` e título. Eles devem ser identificados como metadados e não autorizam completar o conteúdo semântico da aula. Um título operacional inferido pode ser explicado à parte, mas o título principal deve permanecer alinhado ao inventário oficial.
-
-### `## Essência operacional`
-
-Usar de 1 a 3 bullets. Cada bullet deve:
-
-- começar com `[decisão]`, `[ação]` ou `[modelo]`;
-- descrever somente uma capacidade sustentada pela aula;
-- terminar com timestamp ou intervalo, por exemplo `[04:31–05:32]`.
-
-Não prometer domínio de algo que a aula apenas anuncia para vídeos seguintes.
-
-### `## Conteúdo sustentado`
-
-Incluir somente os blocos aplicáveis descritos abaixo. Associar cada afirmação material ao menor intervalo de áudio que a sustenta.
-
-### `## Aplicação editorial`
-
-Traduzir o conteúdo em gatilhos úteis para um agente sem atribuí-los ao instrutor. Organizar conforme necessário em `Problemas que aciona`, `Entradas necessárias`, `Saídas possíveis` e `Não usar quando`.
-
-Todo bullet desta seção deve começar com `[derivado]` e terminar com timestamp ou intervalo. O timestamp aponta para o conteúdo que torna a inferência razoável.
-
-### `## Lacunas e revisão`
-
-Registrar trecho, marcador, impacto operacional, ação de revisão e se a pendência bloqueia publicação. Incluir também passos, causas, critérios ou contraindicações não ensinados.
-
-## Blocos condicionais de conteúdo
-
-### Conceitos e distinções
-
-Usar quando o curso definir um termo ou separar conceitos confundidos. Formato:
+Record the course, phase, order, `lesson_id`, title, transcript artifact, source scope, and any open uncertainty markers. The validator requires these fields, spelled exactly like this:
 
 ```text
-**Termo** — definição fiel. Consequência prática explicitamente sustentada. [02:24–03:20]
+- **Duration:** 12:34 (or 01:12:34)
+- **Transcript status:** reviewed
+- **Distillation status:** validated
+- **Title source:** portal | stated in audio | [inferred]
+- **Type:** conceptual | procedural | case study | mixed
+- **Coverage:** complete | partial
 ```
 
-Não acrescentar consequência prática quando ela não for dita.
+Never include credentials, player query strings, or signed URLs.
 
-### Procedimentos
+Curriculum metadata from the portal may fill in course, phase, order, `lesson_id`, and title. Identify it as metadata; it does not authorize completing the lesson's semantic content. An inferred operational title can be explained separately, but the main title must stay aligned with the official inventory.
 
-Usar somente quando houver sequência de ações. Manter ordem, uma ação por passo e timestamps. Marcar `[lacuna de passos]` ou `[referência visual perdida]` no ponto exato. Registrar `Resultado esperado` apenas quando descrito no áudio.
+### `## Operational essence`
 
-Omitir este bloco em aula conceitual; não escrever boilerplate como “nenhum procedimento”.
+Use 1 to 3 bullets. Each bullet must:
 
-### Regras e critérios de decisão
+- start with `[decision]`, `[action]`, or `[model]`;
+- describe only a capability supported by the lesson;
+- end with a timestamp or interval, for example `[04:31–05:32]`.
 
-Classificar como `[regra explícita]`, `[heurística explícita]` ou `[opinião explícita]`. Usar `SE/ENTÃO/PORQUE` somente quando situação, ação e razão forem sustentadas. Se a razão não for falada, omitir `PORQUE` e registrar a causalidade como lacuna.
+Do not promise mastery of something the lesson only announces for later videos.
 
-Nunca escrever `PORQUE não informado` e nunca elevar uma síntese editorial a regra do curso.
+### `## Supported content`
 
-### Exemplos e evidências
+Include only the applicable blocks described below. Tie each material statement to the smallest audio interval that supports it.
 
-Separar exemplos de parâmetros operacionais. Registrar contexto, contraste e ponto demonstrado, sem generalizar além da conclusão falada.
+### `## Editorial application`
 
-### Números e limites
+Translate the content into useful triggers for an agent without attributing them to the instructor. Organize as needed into `Problems it addresses`, `Required inputs`, `Possible outputs`, and `Do not use when`.
 
-Preservar todo número falado e classificá-lo pelo papel que exerce:
+Every bullet in this section must start with `[derived]` and end with a timestamp or interval. The timestamp points to the content that makes the inference reasonable.
 
-| Papel | Exemplos |
+### `## Gaps and review`
+
+Record the passage, marker, operational impact, review action, and whether the issue blocks publication. Also include steps, causes, criteria, or contraindications that were not taught.
+
+## Conditional content blocks
+
+### Concepts and distinctions
+
+Use when the course defines a term or separates concepts that are often confused. Format:
+
+```text
+**Term** — faithful definition. Explicitly supported practical consequence. [02:24–03:20]
+```
+
+Do not add a practical consequence that was not stated.
+
+### Procedures
+
+Use only when there is a sequence of actions. Keep the order, one action per step, and timestamps. Mark `[missing steps]` or `[lost visual reference]` at the exact point. Record an `Expected result` only when the audio describes one.
+
+Omit this block in a conceptual lesson; do not write boilerplate such as "no procedure".
+
+### Rules and decision criteria
+
+Classify each as `[explicit rule]`, `[explicit heuristic]`, or `[explicit opinion]`. Use `IF/THEN/BECAUSE` only when situation, action, and reason are all supported. If the reason is not spoken, omit `BECAUSE` and record the causality as a gap.
+
+Never write a placeholder reason, and never promote an editorial synthesis to a course rule.
+
+### Examples and evidence
+
+Separate examples from operational parameters. Record the context, contrast, and point demonstrated without generalizing beyond the spoken conclusion.
+
+### Numbers and limits
+
+Preserve every spoken number under the heading `### Numbers and limits`, classified by its role:
+
+| Role | Examples |
 |---|---|
-| parâmetro operacional | limite, faixa, duração ou valor usado para executar |
-| exemplo/evidência | preço, comparação ou resultado usado para sustentar um ponto |
-| credencial/contexto | tempo de experiência, tamanho ou outro dado contextual |
-| estrutura | quantidade de etapas, perspectivas ou categorias |
+| operational parameter | limit, range, duration, or value used to execute |
+| example/evidence | price, comparison, or result used to support a point |
+| credential/context | years of experience, size, or other contextual data |
+| structure | number of steps, perspectives, or categories |
 
-Usar a tabela `Papel | Item | Valor dito | Unidade/contexto | Evidência`. Nunca tratar automaticamente um preço de exemplo como recomendação ou parâmetro.
+Use this table:
 
-Normalizar números falados para algarismos: `vinte por cento` → `20%`, `quatro vezes` → `4x`. Preservar a unidade dita. Usar `[unidade não informada]` quando necessário e `[?25]` quando o valor for acusticamente incerto.
+```text
+| Role | Item | Stated value | Unit/context | Evidence |
+|---|---|---:|---|---|
+```
 
-Não colocar nessa tabela números que existam apenas em metadados técnicos, como versão do modelo, quantidade de segmentos ASR ou ordem curricular. Não apresentar uma contagem editorial como `Valor dito` quando o áudio apenas enumera itens sem verbalizar o total.
+Never treat an example price as a recommendation or parameter by default.
 
-### Diagnóstico e falhas
+Normalize spoken numbers to digits: `twenty percent` → `20%`, `four times` → `4x`. Preserve the stated unit. Use `[unit not stated]` when needed and `[?25]` when the value is acoustically uncertain.
 
-Registrar somente os componentes sustentados entre `Sintoma`, `Causa` e `Correção`. Não exigir a tríade completa. Ausência de causa não autoriza deduzi-la.
+Do not put numbers in this table that exist only in technical metadata, such as model version, ASR segment count, or curriculum order. Do not present an editorial count as a `Stated value` when the audio only lists items without saying the total.
 
-## Convenções de evidência
+### Diagnosis and failures
 
-- Usar `[MM:SS]` para um ponto e `[MM:SS–MM:SS]` para um intervalo.
-- Preferir o menor intervalo que sustenta a afirmação completa.
-- Manter `[inaudível]`, `[?termo]`, `[ambíguo]`, `[referência visual perdida]` e `[lacuna de passos]` junto à afirmação afetada.
-- Marcar normalização de grafia confirmada no registro de revisão; não remover incerteza silenciosamente.
-- Não copiar a transcrição inteira. A destilação deve permanecer verificável sem duplicar a camada bruta.
+Record only the supported components among `Symptom`, `Cause`, and `Fix`. Do not require all three. A missing cause does not authorize deducing it.
+
+## Evidence conventions
+
+- Use `[MM:SS]` for a point and `[MM:SS–MM:SS]` for an interval. After the first hour, use `[HH:MM:SS]`; one interval may mix both forms, as in `[59:50–01:05:32]`.
+- Prefer the smallest interval that supports the complete statement.
+- Keep `[inaudible]`, `[?term]`, `[ambiguous]`, `[lost visual reference]`, and `[missing steps]` next to the affected statement.
+- Record confirmed spelling normalizations in the review log; do not remove uncertainty silently.
+- Do not copy the whole transcript. The distillation must stay verifiable without duplicating the raw layer.
+
+## Legacy format
+
+The validator still accepts references written with the original Portuguese headings, labels, and markers. Do not mix the two formats in one reference, and use the English format for new references.

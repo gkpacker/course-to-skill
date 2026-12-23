@@ -1,14 +1,14 @@
-# Visibilidade do repositório
+# Repository visibility
 
-## Regra padrão
+## Default rule
 
-Criar projetos de curso como **privados**. Tornar público somente depois de confirmar direitos de redistribuição sobre código, transcripts, referências, exemplos, imagens e materiais complementares.
+Create course projects as **private**. Make one public only after confirming redistribution rights for code, transcripts, references, examples, images, and supplementary materials.
 
-## Configuração privada
+## Private configuration
 
-O scaffold privado permite versionar ASR, transcrições revisadas e referências, mas continua ignorando áudio, vídeo, modelos e estado transitório.
+The private scaffold allows versioning ASR, reviewed transcripts, and references, but still ignores audio, video, models, and transient state.
 
-Depois de revisar o diretório local:
+After reviewing the local directory:
 
 ```bash
 git init -b main
@@ -17,19 +17,19 @@ git commit -m "Initialize course skill"
 gh repo create OWNER/REPOSITORY --private --source . --remote origin --push
 ```
 
-## Configuração pública
+## Public configuration
 
-O scaffold público ignora por padrão `corpus/transcripts/` e referências geradas. Ele publica apenas infraestrutura e templates até que o titular confirme direitos sobre o conteúdo.
+By default, the public scaffold ignores `corpus/transcripts/` and generated references. It publishes only infrastructure and templates until the rights holder confirms rights to the content.
 
-Checklist antes de criar o remoto:
+Checklist before creating the remote:
 
-1. Executar a varredura de segredos.
-2. Confirmar que não há mídia ou URLs assinadas.
-3. Substituir exemplos privados por fixtures sintéticas ou de domínio público.
-4. Escolher uma licença para o código.
-5. Confirmar por escrito que o conteúdo versionado pode ser redistribuído.
+1. Run a secret scan.
+2. Confirm that there is no media and no signed URL.
+3. Replace private examples with synthetic or public-domain fixtures.
+4. Choose a license for the code.
+5. Confirm in writing that the versioned content may be redistributed.
 
-Somente depois da confirmação:
+Only after confirmation:
 
 ```bash
 git init -b main
@@ -38,4 +38,4 @@ git commit -m "Initialize course skill"
 gh repo create OWNER/REPOSITORY --public --source . --remote origin --push
 ```
 
-Criar um repositório público é uma ação externa separada de gerar a skill local. O scaffold nunca executa esses comandos automaticamente.
+Creating a public repository is an external action, separate from generating the local skill. The scaffold never runs these commands automatically.

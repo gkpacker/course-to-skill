@@ -1,36 +1,36 @@
-# Esquema do manifesto
+# Manifest schema
 
-## Curso
+## Course
 
-| Campo | Tipo | Regra |
+| Field | Type | Rule |
 |---|---|---|
-| `course_id` | string | Identidade estável definida pelo projeto ou pela plataforma |
-| `slug` | string | Slug usado em caminhos e nome da skill |
-| `title` | string | Título oficial |
-| `source` | string ou null | Host ou plataforma, sem credenciais |
-| `default_language` | string | Código de idioma ou `auto` |
+| `course_id` | string | Stable identity defined by the project or platform |
+| `slug` | string | Slug used in paths and in the skill name |
+| `title` | string | Official title |
+| `source` | string or null | Host or platform, without credentials |
+| `default_language` | string | Language code or `auto` |
 
-## Aula
+## Lesson
 
-| Campo | Tipo | Regra |
+| Field | Type | Rule |
 |---|---|---|
-| `course_slug` | string | Deve corresponder ao curso |
-| `section_id` | string ou integer | Identidade estável da seção |
-| `section_order` | integer | Ordem curricular |
-| `section_title` | string | Título oficial da seção |
-| `lesson_id` | string ou integer | Identidade estável da aula na origem |
-| `lesson_order` | integer | Ordem curricular global ou documentada |
-| `artifact_id` | string | Código seguro para arquivos, por exemplo `S01-L003` |
-| `title` | string | Título oficial da aula |
-| `source_url` | string ou null | URL canônica sem credenciais |
-| `media_type` | string | `audio`, `video`, `document`, `form` ou `none` |
-| `media_id` | string ou null | Identificador não secreto |
-| `duration_seconds` | integer ou null | Duração verificada |
-| `status` | string | Estado atual do pipeline |
-| `artifacts` | object | Caminhos relativos existentes |
-| `review_flags` | array | Pendências materiais |
-| `checksum` | string ou null | `sha256:<64 hex>` do áudio ou transcript de origem |
+| `course_slug` | string | Must match the course |
+| `section_id` | string or integer | Stable section identity |
+| `section_order` | integer | Curriculum order |
+| `section_title` | string | Official section title |
+| `lesson_id` | string or integer | Stable lesson identity at the source |
+| `lesson_order` | integer | Global or documented curriculum order |
+| `artifact_id` | string | File-safe code, for example `S01-L003` |
+| `title` | string | Official lesson title |
+| `source_url` | string or null | Canonical URL without credentials |
+| `media_type` | string | `audio`, `video`, `document`, `form`, or `none` |
+| `media_id` | string or null | Non-secret identifier |
+| `duration_seconds` | integer or null | Verified duration |
+| `status` | string | Current pipeline state |
+| `artifacts` | object | Existing relative paths |
+| `review_flags` | array | Material open issues |
+| `checksum` | string or null | `sha256:<64 hex>` of the source audio or transcript |
 
-Nunca persistir cookies, API keys, tokens, query strings assinadas, cabeçalhos de autenticação ou URLs temporárias.
+Never persist cookies, API keys, tokens, signed query strings, authentication headers, or temporary URLs.
 
-Uma aula `cataloged_non_media` pode ter `artifacts` vazio. Não apontar para transcrição ou referência inexistente.
+A `cataloged_non_media` lesson may have empty `artifacts`. Do not point to a transcript or reference that does not exist.

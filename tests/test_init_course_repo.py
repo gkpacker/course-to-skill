@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,16 +17,16 @@ class InitCourseRepoTest(unittest.TestCase):
     def render(self, visibility: str) -> Path:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        output = Path(temporary.name) / "curso-exemplo"
+        output = Path(temporary.name) / "example-course"
         values = {
-            "__COURSE_TITLE__": "Curso Exemplo",
-            "__COURSE_SLUG__": "curso-exemplo",
+            "__COURSE_TITLE__": "Example Course",
+            "__COURSE_SLUG__": "example-course",
             "__VISIBILITY__": visibility,
-            "__DEFAULT_LANGUAGE__": "pt",
+            "__DEFAULT_LANGUAGE__": "auto",
             "__VERSION_TRANSCRIPTS__": "false" if visibility == "public" else "true",
             "__VERSION_REFERENCES__": "false" if visibility == "public" else "true",
             "__VISIBILITY_IGNORES__": (
-                "corpus/transcripts/\nskills/curso-exemplo/references/generated/"
+                "corpus/transcripts/\nskills/example-course/references/generated/"
                 if visibility == "public"
                 else ""
             ),
@@ -39,16 +40,16 @@ class InitCourseRepoTest(unittest.TestCase):
         return output
 
     def test_slugify_is_stable_and_ascii(self) -> None:
-        self.assertEqual(init_course_repo.slugify("Estratégia & Ação"), "estrategia-acao")
+        self.assertEqual(init_course_repo.slugify("Café & Crème"), "cafe-creme")
 
     def test_private_scaffold_versions_reviewed_content(self) -> None:
         output = self.render("private")
         config = json.loads((output / "course.json").read_text(encoding="utf-8"))
         self.assertTrue(config["repository"]["version_transcripts"])
         self.assertTrue(config["repository"]["version_generated_references"])
-        self.assertTrue((output / "skills/curso-exemplo/SKILL.md").is_file())
+        self.assertTrue((output / "skills/example-course/SKILL.md").is_file())
         subprocess.run(
-            ["python3", "-m", "unittest", "discover", "-s", "tests", "-v"],
+            [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
             cwd=output,
             check=True,
             capture_output=True,
@@ -76,7 +77,7 @@ class InitCourseRepoTest(unittest.TestCase):
         self.assertFalse(config["repository"]["version_transcripts"])
         self.assertFalse(config["repository"]["version_generated_references"])
         self.assertIn("corpus/transcripts/", ignore)
-        self.assertIn("skills/curso-exemplo/references/generated/", ignore)
+        self.assertIn("skills/example-course/references/generated/", ignore)
 
     def test_refuses_to_write_into_nonempty_directory(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
