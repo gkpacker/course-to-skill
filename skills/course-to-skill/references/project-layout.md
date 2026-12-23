@@ -1,4 +1,4 @@
-# Layout do projeto gerado
+# Generated project layout
 
 ```text
 course-skills/
@@ -7,7 +7,7 @@ course-skills/
 │   ├── manifest/course.json
 │   └── transcripts/
 ├── skills/
-│   └── course-knowledge/
+│   └── COURSE_SLUG/
 │       ├── SKILL.md
 │       ├── agents/openai.yaml
 │       └── references/
@@ -17,13 +17,15 @@ course-skills/
     └── audio/
 ```
 
-## Camadas
+## Layers
 
-- `course.json`: política do projeto, idioma e visibilidade pretendida.
-- `corpus/manifest/`: inventário e estado do pipeline.
-- `corpus/transcripts/`: ASR bruto e transcrição revisada para auditoria.
-- `skills/*/references/generated/`: destilações validadas; ignoradas por padrão no modo público.
-- `skills/*/references/index.md`: mapa consultável das referências aprovadas.
-- `state/`: áudio, vídeo e estado temporário ignorados pelo Git.
+- `course.json`: project policy, language, and intended visibility.
+- `corpus/manifest/`: inventory and pipeline state.
+- `corpus/transcripts/`: raw ASR and reviewed transcripts for auditing.
+- `skills/*/SKILL.md`: the generated skill, readable by any agent that supports the Agent Skills format.
+- `skills/*/agents/openai.yaml`: optional display metadata for Codex; other agents ignore it.
+- `skills/*/references/generated/`: validated distillations; ignored by default in public mode.
+- `skills/*/references/index.md`: searchable map of approved references.
+- `state/`: audio, video, and temporary state ignored by Git.
 
-A skill instalada deve permanecer pequena. Carregar primeiro `references/index.md` e depois somente as referências necessárias para a pergunta.
+The installed skill must stay small. Load `references/index.md` first, then only the references needed for the question.

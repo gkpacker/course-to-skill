@@ -1,16 +1,42 @@
 #!/usr/bin/env python3
-"""Transcribe authorized local course media with MLX Whisper."""
+"""Transcribe authorized local course media with a local Whisper backend."""
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
+import platform
 import re
 import subprocess
 from pathlib import Path
 from typing import Any
 
-DEFAULT_MODEL = "mlx-community/whisper-large-v3-turbo"
+DEFAULT_MODELS = {
+    "mlx": "mlx-community/whisper-large-v3-turbo",
+    "faster-whisper": "large-v3-turbo",
+}
+BACKEND_PACKAGES = {"mlx": "mlx-whisper", "faster-whisper": "faster-whisper"}
+BACKEND_MODULES = {"mlx": "mlx_whisper", "faster-whisper": "faster_whisper"}
+
+
+def is_installed(backend: str) -> bool:
+    return importlib.util.find_spec(BACKEND_MODULES[backend]) is not None
+
+
+def resolve_backend(requested: str) -> str:
+    """Pick an installed backend; prefer MLX on Apple Silicon only."""
+    if requested != "auto":
+        candidates = [requested]
+    elif platform.system() == "Darwin" and platform.machine() == "arm64":
+        candidates = ["mlx", "faster-whisper"]
+    else:
+        candidates = ["faster-whisper"]
+    for candidate in candidates:
+        if is_installed(candidate):
+            return candidate
+    package = BACKEND_PACKAGES[candidates[0]]
+    raise RuntimeError(f"{package} is required; run through uv with --with {package}")
 
 
 def format_timestamp(seconds: float) -> str:
@@ -79,23 +105,25 @@ def probe_duration(audio: Path, ffprobe: str = "ffprobe") -> float:
 
 def render_markdown(
     audio: Path,
+    backend: str,
     model: str,
     duration_seconds: float,
     segments: list[dict[str, Any]],
     rejected: list[dict[str, Any]],
 ) -> str:
     lines = [
-        "# Transcrição segmentada automática",
+        "# Automatic segmented transcript",
         "",
-        "## Proveniência",
+        "## Provenance",
         "",
-        f"- Arquivo: `{audio.name}`",
-        f"- Modelo: `{model}`",
-        f"- Duração: {format_timestamp(duration_seconds)}",
-        f"- Segmentos rejeitados automaticamente: {len(rejected)}",
-        "- Estado: requer revisão humana antes da destilação",
+        f"- File: `{audio.name}`",
+        f"- Backend: `{backend}`",
+        f"- Model: `{model}`",
+        f"- Duration: {format_timestamp(duration_seconds)}",
+        f"- Automatically rejected segments: {len(rejected)}",
+        "- Status: requires human review before distillation",
         "",
-        "## Transcrição",
+        "## Transcript",
         "",
     ]
     for segment in segments:
@@ -104,32 +132,91 @@ def render_markdown(
     return "\n".join(lines).rstrip() + "\n"
 
 
+def transcribe_with_mlx(
+    audio: Path, model: str, options: dict[str, Any]
+) -> dict[str, Any]:
+    import mlx_whisper
+
+    return mlx_whisper.transcribe(
+        str(audio), path_or_hf_repo=model, verbose=False, **options
+    )
+
+
+def decode_audio(audio: Path, ffmpeg: str = "ffmpeg") -> Any:
+    """Decode to 16 kHz mono float samples.
+
+    faster-whisper can open files itself, but its PyAV call breaks with recent
+    PyAV releases. ffmpeg is already required by this pipeline.
+    """
+    import numpy
+
+    completed = subprocess.run(
+        [ffmpeg, "-v", "error", "-nostdin", "-i", str(audio)]
+        + ["-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+        check=True,
+        stdout=subprocess.PIPE,
+    )
+    return numpy.frombuffer(completed.stdout, dtype="<f4")
+
+
+def transcribe_with_faster_whisper(
+    audio: Path, model: str, options: dict[str, Any]
+) -> dict[str, Any]:
+    from faster_whisper import WhisperModel
+
+    segments, info = WhisperModel(model).transcribe(decode_audio(audio), **options)
+    # Segments are generated lazily; building the list runs the transcription.
+    rendered = [
+        {
+            "id": segment.id,
+            "start": segment.start,
+            "end": segment.end,
+            "text": segment.text,
+            "avg_logprob": segment.avg_logprob,
+            "no_speech_prob": segment.no_speech_prob,
+            "compression_ratio": segment.compression_ratio,
+            "words": [
+                {
+                    "word": word.word,
+                    "start": word.start,
+                    "end": word.end,
+                    "probability": word.probability,
+                }
+                for word in segment.words or []
+            ],
+        }
+        for segment in segments
+    ]
+    return {
+        "text": "".join(item["text"] for item in rendered),
+        "segments": rendered,
+        "language": info.language,
+    }
+
+
+TRANSCRIBERS = {
+    "mlx": transcribe_with_mlx,
+    "faster-whisper": transcribe_with_faster_whisper,
+}
+
+
 def transcribe(
     audio: Path,
+    backend: str,
     model: str,
-    duration_seconds: float,
     language: str | None = None,
     initial_prompt: str | None = None,
 ) -> dict[str, Any]:
-    try:
-        import mlx_whisper
-    except ImportError as error:
-        raise RuntimeError(
-            "mlx-whisper is required; run through uv with --with mlx-whisper"
-        ) from error
-
     options: dict[str, Any] = {
-        "path_or_hf_repo": model,
         "task": "transcribe",
         "word_timestamps": True,
-        "verbose": False,
         "hallucination_silence_threshold": 2.0,
     }
     if language:
         options["language"] = language
     if initial_prompt:
         options["initial_prompt"] = initial_prompt
-    return mlx_whisper.transcribe(str(audio), **options)
+    return TRANSCRIBERS[backend](audio, model, options)
 
 
 def main() -> int:
@@ -137,7 +224,15 @@ def main() -> int:
     parser.add_argument("--audio", required=True, type=Path)
     parser.add_argument("--json-output", required=True, type=Path)
     parser.add_argument("--markdown-output", required=True, type=Path)
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument(
+        "--backend",
+        choices=["auto", *DEFAULT_MODELS],
+        default="auto",
+        help="auto prefers mlx on Apple Silicon and faster-whisper elsewhere",
+    )
+    parser.add_argument(
+        "--model", help="Backend-specific model name; defaults to large-v3-turbo"
+    )
     parser.add_argument(
         "--language",
         default="auto",
@@ -151,12 +246,14 @@ def main() -> int:
     parser.add_argument("--ffprobe", default="ffprobe")
     args = parser.parse_args()
 
+    backend = resolve_backend(args.backend)
+    model = args.model or DEFAULT_MODELS[backend]
     duration = args.duration or probe_duration(args.audio, args.ffprobe)
     language = None if args.language.casefold() == "auto" else args.language
     result = transcribe(
         args.audio,
-        args.model,
-        duration,
+        backend,
+        model,
         language=language,
         initial_prompt=args.initial_prompt,
     )
@@ -168,11 +265,15 @@ def main() -> int:
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     args.markdown_output.write_text(
-        render_markdown(args.audio, args.model, duration, accepted, rejected),
+        render_markdown(
+            args.audio, backend, model, duration, accepted, rejected
+        ),
         encoding="utf-8",
     )
 
     summary = {
+        "backend": backend,
+        "model": model,
         "language": result.get("language"),
         "duration_seconds": duration,
         "accepted_segments": len(accepted),

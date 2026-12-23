@@ -1,6 +1,6 @@
-# Pipeline de ingestão
+# Ingestion pipeline
 
-## Estados
+## States
 
 ```text
 discovered
@@ -13,44 +13,46 @@ discovered
 → published
 ```
 
-Itens sem áudio ou vídeo seguem `discovered → cataloged_non_media`. Não fabricar transcrição ou timestamps para formulários, PDFs ou atividades. Criar uma referência somente quando o conteúdo daquele meio tiver sido capturado e revisado com evidência apropriada.
+Items without audio or video follow `discovered → cataloged_non_media`. Do not fabricate a transcript or timestamps for forms, PDFs, or activities. Create a reference only when the content of that medium has been captured and reviewed with appropriate evidence.
 
-Registrar o estado atual no manifesto. Repetir uma etapa deve produzir o mesmo artefato ou substituir somente o artefato daquela etapa.
+Record the current state in the manifest. Repeating a step must produce the same artifact or replace only that step's artifact.
 
-## Inventário
+## Inventory
 
-Catalogar `curso → seção → módulo opcional → aula`. Usar o ID estável da plataforma como `lesson_id` e um `artifact_id` curricular como `S01-L003` para nomear arquivos. Guardar apenas URLs públicas ou canônicas sem credenciais.
+Catalog `course → section → optional module → lesson`. Use the platform's stable ID as `lesson_id` and a curriculum `artifact_id` such as `S01-L003` to name files. Store only public or canonical URLs without credentials.
 
-## Mídia
+## Media
 
-Obter mídia somente por acesso autorizado. O adaptador pode resolver uma URL temporária em memória, mas deve entregar ao pipeline apenas o arquivo local, um identificador não secreto e metadados seguros. Consultar [provider-adapters.md](provider-adapters.md).
+Obtain media only through authorized access. The adapter may resolve a temporary URL in memory, but it must hand the pipeline only the local file, a non-secret identifier, and safe metadata. See [provider-adapters.md](provider-adapters.md).
 
-## Transcrição
+## Transcription
 
-Executar Whisper localmente com timestamps. Preservar o JSON bruto antes de gerar Markdown e rejeitar segmentos vazios, duplicados ou iniciados no fim do arquivo.
+Run Whisper locally with timestamps. `transcribe_media.py` supports two backends with the same raw-output contract: `mlx` for Apple Silicon and `faster-whisper` for other platforms. Record the backend and model used, and do not switch backends in the middle of a calibration.
 
-## Roteamento por capacidade
+Preserve the raw JSON before generating Markdown, and reject segments that are empty, duplicated, or start at the end of the file.
 
-O pipeline usa papéis de capacidade, não nomes ou fornecedores específicos de modelos. Registrar no artefato de execução o papel usado, a versão/configuração disponível, o prompt ou regra aplicável, a entrada, a saída e o resultado dos gates. Não registrar segredos, mídia ou URLs temporárias.
+## Capability routing
 
-| Etapa | Execução e papel permitido | Limite operacional |
+The pipeline uses capability roles, not specific model names or vendors. In the execution artifact, record the role used, the available version/configuration, the applicable prompt or rule, the input, the output, and the gate results. Do not record secrets, media, or temporary URLs.
+
+| Step | Execution and allowed role | Operational limit |
 | --- | --- | --- |
-| Resolução de mídia, extração de áudio e ASR | Ferramentas locais e determinísticas | Não enviar mídia, áudio bruto ou credenciais a um modelo remoto para esta etapa. |
-| Validação estrutural, timestamps, números, duplicação e placeholders | Scripts locais e determinísticos | O resultado do validador é obrigatório e não pode ser anulado por um modelo. |
-| Limpeza mecânica em alto volume | Tier econômico | Formatação, segmentação, remoção de duplicação já detectada e normalização que não altere sentido. Não decidir fatos, preencher lacunas ou remover incertezas. |
-| Revisão da transcrição e destilação | Tier balanceado | Comparar com a evidência disponível, preservar marcadores de incerteza, produzir referências com timestamps e separar conteúdo sustentado de `[derivado]`. |
-| Auditoria, exceções e síntese final | Tier forte | Revisar apenas uma amostra definida, itens encaminhados pelos gates, conflitos e a síntese final. Não é o caminho padrão para todo o volume. |
+| Media resolution, audio extraction, and ASR | Local, deterministic tools | Do not send media, raw audio, or credentials to a remote model for this step. |
+| Structural validation, timestamps, numbers, duplication, and placeholders | Local, deterministic scripts | The validator result is mandatory and cannot be overridden by a model. |
+| High-volume mechanical cleanup | Economical tier | Formatting, segmentation, removal of already detected duplication, and normalization that does not change meaning. Do not decide facts, fill gaps, or remove uncertainty. |
+| Transcript review and distillation | Balanced tier | Compare with the available evidence, preserve uncertainty markers, produce references with timestamps, and separate supported content from `[derived]`. |
+| Audit, exceptions, and final synthesis | Strong tier | Review only a defined sample, items escalated by the gates, conflicts, and the final synthesis. It is not the default path for the full volume. |
 
-Um artefato pode avançar somente depois da execução local obrigatória e dos gates aplicáveis. Se o tier econômico produzir alteração sem suporte mecânico claro, reverter para a entrada revisável e encaminhar ao tier balanceado ou à revisão humana. A seleção concreta de um modelo é uma configuração substituível fora desta política; escolher capacidades compatíveis com privacidade, custo, volume e idioma do curso.
+An artifact may advance only after the mandatory local execution and the applicable gates. If the economical tier produces a change without clear mechanical support, revert to the reviewable input and escalate to the balanced tier or human review. The concrete model choice is a replaceable setting outside this policy; choose capabilities compatible with the course's privacy, cost, volume, and language.
 
-## Revisão
+## Review
 
-Corrigir somente erros sustentados pelo áudio ou por grafia primária confirmada. Manter `[inaudível]`, `[?termo]`, `[ambíguo]`, `[referência visual perdida]` e `[lacuna de passos]` quando necessário.
+Correct only errors supported by the audio or by a confirmed primary spelling. Keep `[inaudible]`, `[?term]`, `[ambiguous]`, `[lost visual reference]`, and `[missing steps]` where needed. Keep the `## Transcript` heading: the validator uses it to skip the metadata above it.
 
-## Destilação
+## Distillation
 
-Usar a transcrição revisada como única fonte semântica. Metadados curriculares podem preencher proveniência, mas não conteúdo. Separar afirmações sustentadas de aplicações editoriais marcadas como `[derivado]`.
+Use the reviewed transcript as the only semantic source. Curriculum metadata may fill in provenance, but not content. Separate supported statements from editorial applications marked `[derived]`.
 
-## Publicação
+## Publication
 
-Copiar somente referências validadas para a skill de conhecimento. A transcrição revisada permanece no corpus para auditoria; o áudio permanece em estado local ignorado. Atualizar o índice da skill depois da aprovação.
+Copy only validated references into the knowledge skill. The reviewed transcript stays in the corpus for auditing; the audio stays in ignored local state. Update the skill index after approval.

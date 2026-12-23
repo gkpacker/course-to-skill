@@ -24,3 +24,9 @@ state/
 *.db
 *.tmp
 *.part
+
+# Local documents never belong in this repository
+*.docx
+*.pdf
+*.pptx
+*.xlsx

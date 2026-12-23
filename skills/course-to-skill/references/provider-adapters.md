@@ -1,27 +1,27 @@
-# Contrato de adaptadores de mídia
+# Media adapter contract
 
-Adaptadores conectam uma plataforma autorizada ao pipeline genérico. Eles não fazem parte da skill de conhecimento gerada.
+Adapters connect an authorized platform to the generic pipeline. They are not part of the generated knowledge skill.
 
-## Entrada
+## Input
 
-- URL canônica da aula.
-- Sessão autenticada já pertencente ao usuário.
-- Destino local dentro de `state/`.
+- Canonical lesson URL.
+- Authenticated session that already belongs to the user.
+- Local destination inside `state/`.
 
-## Saída segura
+## Safe output
 
-- arquivo local de áudio ou vídeo;
-- `media_id` não secreto, quando existir;
-- duração e checksum;
-- diagnóstico sanitizado, sem URL temporária ou cabeçalho sensível.
+- local audio or video file;
+- non-secret `media_id`, when one exists;
+- duration and checksum;
+- sanitized diagnostics, without temporary URLs or sensitive headers.
 
-## Regras
+## Rules
 
-1. Usar navegador somente para autenticação, navegação e descoberta autorizada.
-2. Manter cookies, tokens, referers sensíveis e URLs assinadas em memória.
-3. Entregar valores transitórios a processos locais por `stdin` ou descritor de arquivo; nunca por argumentos de processo, substituição de comando, variável impressa ou arquivo temporário versionável.
-4. Não persistir respostas de API que contenham segredos.
-5. Não contornar DRM, paywall ou limitação da plataforma.
-6. Tratar expiração de URL como estado normal e resolver novamente quando autorizado.
+1. Use a browser only for authentication, navigation, and authorized discovery.
+2. Keep cookies, tokens, sensitive referers, and signed URLs in memory.
+3. Pass transient values to local processes through `stdin` or a file descriptor; never through process arguments, command substitution, a printed variable, or a temporary file that could be versioned.
+4. Do not persist API responses that contain secrets.
+5. Do not bypass DRM, paywalls, or platform limits.
+6. Treat URL expiration as a normal state and resolve again when authorized.
 
-O repositório genérico fornece o contrato, não adaptadores específicos de fornecedores. Um adaptador pode permanecer no repositório privado do curso.
+The generic repository provides the contract, not vendor-specific adapters. An adapter may live in the private course repository.
